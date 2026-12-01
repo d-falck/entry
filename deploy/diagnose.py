@@ -9,7 +9,7 @@ print(json.dumps({'machine_state':machine.get('state'),
     'has_data_mount':any(m.get('path')=='/data' for m in config.get('mounts',[])),
     'recent_event_types':[e.get('type') for e in machine.get('events',[])[:5]]}),flush=True)
 
-code = """import json,os,http.client
+code = """import json,os,http.client,subprocess
 from pathlib import Path
 values={name:Path(path).exists() for name,path in {
 'runtime_python':'/data/runtime/bin/python','ring_session':'/data/ring-token.json',
@@ -18,6 +18,11 @@ values={name:Path(path).exists() for name,path in {
 try:
  c=http.client.HTTPConnection('127.0.0.1',8080,timeout=3);c.request('GET','/healthz');values['http_status']=c.getresponse().status
 except Exception as error:values['http_error']=type(error).__name__
+try:
+ p=subprocess.run(['/data/runtime/bin/python','-c',\"print('ready')\"],capture_output=True,text=True,timeout=5)
+ values['runtime_returncode']=p.returncode;values['runtime_prints_ready']=p.stdout.strip()=='ready'
+ values['runtime_error_categories']=[x for x in ['Permission denied','No such file','shared libraries','ModuleNotFoundError','Fatal Python error','Traceback'] if x in p.stderr]
+except Exception as error:values['runtime_error']=type(error).__name__
 print(json.dumps(values))
 """
 try:
@@ -27,7 +32,8 @@ try:
     if result.get('exit_code') == 0:
         values=json.loads(result.get('stdout','{}'))
         print(json.dumps({k:values[k] for k in ['runtime_python','ring_session',
-            'state_database','bootstrap','app_source','http_status','http_error'] if k in values}),flush=True)
+            'state_database','bootstrap','app_source','http_status','http_error',
+            'runtime_returncode','runtime_prints_ready','runtime_error_categories','runtime_error'] if k in values}),flush=True)
     else:
         print('Inspection command did not start successfully; private output withheld.',flush=True)
 except RuntimeError as error:
