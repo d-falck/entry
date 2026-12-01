@@ -37,7 +37,7 @@ def api(path, body=None, method=None):
 
 def remote(app, machine, code):
     result = api(f'/v1/apps/{app}/machines/{machine}/exec',
-                 {'command':['/data/runtime/bin/python','-c',code], 'timeout':30})
+                 {'command':['/usr/local/bin/python','-c',code], 'timeout':30})
     if result.get('exit_code') != 0:
         raise RuntimeError('Remote check failed on '+app+'; private output withheld')
     return result.get('stdout','').strip()
