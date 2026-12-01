@@ -7,17 +7,26 @@ import json
 import os
 import re
 import urllib.request
+import urllib.parse
 from finish import finish, domain
 
 REPOSITORY = 'd-falck/entry'
 SOURCE_RUN = 46552778681
 
 
+class SafeLogRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self,request,fp,code,message,headers,new_url):
+        redirected=super().redirect_request(request,fp,code,message,headers,new_url)
+        if urllib.parse.urlparse(new_url).netloc != urllib.parse.urlparse(request.full_url).netloc:
+            redirected.remove_header('Authorization')
+        return redirected
+
+
 def github(path):
     request = urllib.request.Request('https://api.github.com/repos/'+REPOSITORY+path,
         headers={'Authorization':'Bearer '+os.environ['GITHUB_TOKEN'],
                  'Accept':'application/vnd.github+json','User-Agent':'Entry deployment'})
-    with urllib.request.urlopen(request,timeout=30) as response:
+    with urllib.request.build_opener(SafeLogRedirect()).open(request,timeout=30) as response:
         return response.read()
 
 
