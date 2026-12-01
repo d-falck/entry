@@ -2,6 +2,7 @@ import importlib.util
 from pathlib import Path
 import sys
 import unittest
+import urllib.request
 
 directory=Path(__file__).resolve().parents[1]/'deploy'
 sys.path.insert(0,str(directory))
@@ -13,6 +14,11 @@ finally:sys.path.pop(0)
 
 
 class RecoverDeploymentInputs(unittest.TestCase):
+    def test_log_redirect_does_not_forward_github_token_to_storage(self):
+        request=urllib.request.Request('https://api.github.com/repos/owner/repo/actions/jobs/1/logs',headers={'Authorization':'Bearer test-only-token'})
+        redirected=retry.SafeLogRedirect().redirect_request(request,None,302,'Found',{},'https://storage.example.com/signed-log')
+        self.assertIsNone(redirected.get_header('Authorization'))
+
     def test_recovers_only_google_fields(self):
         log='2026-12-01T00:00:00Z   ENTRY_GOOGLE_EMAIL: owner@example.com\n2026-12-01T00:00:00Z   GOOGLE_CLIENT_ID: 123.apps.googleusercontent.com\n2026-12-01T00:00:00Z   FLY_API_TOKEN: never-copy-this\n'
         self.assertEqual(retry.recover_inputs(log),{'ENTRY_GOOGLE_EMAIL':'owner@example.com','GOOGLE_CLIENT_ID':'123.apps.googleusercontent.com'})
